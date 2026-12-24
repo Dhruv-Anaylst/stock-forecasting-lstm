@@ -1,33 +1,29 @@
 # %% [markdown]
-# # Stock Price Forecasting — ARIMA vs Prophet vs LSTM
-# **Author:** Dhruv  
-# **Topic:** Comprehensive Time Series Forecasting Benchmark
+# # Walk-forward evaluation
+# Run from the repository root after producing reports with train.py.
+# Each plotted estimate is an actual out-of-sample prediction.
 
 # %%
-import numpy as np
+from pathlib import Path
 import pandas as pd
-import matplotlib.pyplot as plt
+from matplotlib import pyplot as plt
 
-plt.style.use("seaborn-v0_8-whitegrid")
+root = Path("reports") if Path("reports").exists() else Path("../reports")
+panel = pd.read_csv(root / "forecasts.csv", parse_dates=["origin", "target"])
+assert (panel.origin < panel.target).all()
+assert panel.groupby("target").actual.nunique().max() == 1
+print(panel.groupby("model").error.apply(lambda series: series.abs().mean()))
 
 # %% [markdown]
-# ## 1. Simulated Price Comparison
+# Compare losses on exactly the same dates. A positive gap means persistence won.
 
 # %%
-days = np.arange(1, 31)
-actual = 180 + np.cumsum(np.random.normal(0.2, 1.0, size=30))
-arima_pred = 180 + np.linspace(0, 3, 30)
-prophet_pred = actual + np.random.normal(0, 1.2, size=30)
-lstm_pred = actual + np.random.normal(0, 0.6, size=30)
-
-plt.figure(figsize=(10, 5))
-plt.plot(days, actual, label="Actual Price", color="black", linewidth=2)
-plt.plot(days, arima_pred, label="ARIMA Forecast", linestyle="--", color="blue")
-plt.plot(days, prophet_pred, label="Prophet Forecast", linestyle="--", color="green")
-plt.plot(days, lstm_pred, label="LSTM Forecast", color="red", linewidth=1.5)
-plt.title("30-Day Out-of-Sample Forecasting Comparison")
-plt.xlabel("Forecast Horizon (Days)")
-plt.ylabel("Price ($)")
-plt.legend()
-plt.tight_layout()
+by_fold = panel.assign(loss=panel.error.abs()).pivot_table(
+    index="fold", columns="model", values="loss"
+)
+print(by_fold.subtract(by_fold.persistence, axis=0).describe())
+fig, ax = plt.subplots(figsize=(11, 4))
+by_fold.plot(ax=ax, marker="o", title="Absolute error by forecast block")
+ax.set_ylabel("Mean absolute error")
+fig.tight_layout()
 plt.show()

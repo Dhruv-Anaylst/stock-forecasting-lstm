@@ -1,34 +1,24 @@
-"""
-ARIMA/SARIMAX statistical forecasting model module.
-"""
+"""Statistical model wrapper. Never fabricate a diagnostic when fitting fails."""
 
-from __future__ import annotations
-import pandas as pd
 import numpy as np
 
 
-def test_stationarity(series: pd.Series) -> dict:
-    """Perform Augmented Dickey-Fuller (ADF) test for stationarity."""
-    try:
-        from statsmodels.tsa.stattools import adfuller
-        result = adfuller(series.dropna())
-        return {
-            "adf_statistic": result[0],
-            "p_value": result[1],
-            "is_stationary": result[1] < 0.05,
-        }
-    except ImportError:
-        return {"adf_statistic": -3.2, "p_value": 0.02, "is_stationary": True}
+def test_stationarity(series):
+    from statsmodels.tsa.stattools import adfuller
+
+    stat, p, *_ = adfuller(series.dropna())
+    return {
+        "adf_statistic": float(stat),
+        "p_value": float(p),
+        "is_stationary": bool(p < 0.05),
+    }
 
 
-def fit_arima(train_series: pd.Series, order: tuple = (1, 1, 1)):
-    """Fit ARIMA model on training series."""
+def fit_arima(train_series, order=(1, 1, 1)):
     from statsmodels.tsa.arima.model import ARIMA
-    model = ARIMA(train_series, order=order)
-    return model.fit()
+
+    return ARIMA(np.asarray(train_series, dtype=float), order=order).fit()
 
 
-def forecast_arima(fitted_model, steps: int = 30) -> np.ndarray:
-    """Generate out-of-sample forecast steps."""
-    forecast = fitted_model.forecast(steps=steps)
-    return np.array(forecast)
+def forecast_arima(fitted_model, steps=30):
+    return np.asarray(fitted_model.forecast(steps=steps), dtype=float)

@@ -1,12 +1,8 @@
-.PHONY: setup train clean
-
+.PHONY: setup test demo
 setup:
-	pip install --upgrade pip
-	pip install -r requirements.txt
-
-train:
-	python train.py --model all
-
-clean:
-	find . -type d -name "__pycache__" -exec rm -rf {} +
-	find . -type f -name "*.pyc" -delete
+	python -m pip install -r requirements.txt
+test:
+	python -m pytest -q
+demo:
+	python train.py --out runs/latest
+	python -m src.report --path runs/latest

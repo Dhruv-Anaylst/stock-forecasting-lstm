@@ -1,0 +1,12 @@
+{
+  "folds": 20,
+  "horizon": 10,
+  "lookback": 20,
+  "epochs": 8,
+  "level": 0.8,
+  "minimum_blocks": 10,
+  "source": "synthetic",
+  "model": "all",
+  "seed": 42,
+  "observations": 500
+}

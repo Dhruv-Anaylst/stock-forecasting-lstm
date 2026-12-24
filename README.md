@@ -1,48 +1,48 @@
-# Stock Price Forecasting: ARIMA, Prophet, and LSTM
+# Can a fitted model beat the last close?
 
-A small Python project for comparing three time-series forecasting approaches on historical market prices. It downloads data from Yahoo Finance, keeps the final portion as a chronological holdout, and reports metrics for each model alongside a naive persistence baseline.
+[![Reproduce analysis](https://github.com/Dhruv-Anaylst/stock-forecasting-lstm/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Anaylst/stock-forecasting-lstm/actions/workflows/ci.yml)
 
-## Models and evaluation
+An expanding-window comparison of ARIMA, Prophet and a PyTorch LSTM against two simple baselines. The experiment uses **500 synthetic closing prices** with changing volatility. Every method forecasts the same 200 unseen observations, ten sessions at a time.
 
-- **ARIMA** uses an ARIMA(1, 1, 1) model.
-- **Prophet** fits on the training dates and forecasts the held-out dates.
-- **LSTM** trains on 60-day windows and forecasts the holdout recursively.
-- **Naive baseline** carries the last training close forward for every test date.
+[Study design](docs/METHOD.md) · [Forecast ledger](reports/forecasts.csv) · [Metrics by horizon](reports/metrics.csv) · [Paired comparisons](reports/paired.csv) · [Run settings](reports/run.json)
 
-The CLI reports RMSE, MAE, MAPE, and R² from the predictions it generates. Results depend on the ticker, date range, package versions, and model run; this repository does not claim fixed benchmark scores.
+![Forecast errors by horizon and paired mean differences against persistence](reports/figures/comparison.png)
 
-The training workflow uses closing prices. `src/data_collector.py` also provides optional trailing indicators (moving averages, Bollinger Bands, RSI, and MACD). Indicator warm-up values remain missing so future observations are not used to fill them.
+## A narrow lead with little supporting evidence
 
-## Run it
+ARIMA had the lowest mean absolute error (MAE). It beat persistence in 11 of 20 blocks and improved the average by only **0.0084 price units**. Resampling adjacent blocks gives a 95% interval from −0.0895 to +0.0729 for the difference. That leaves both improvement and deterioration plausible.
 
-Requires Python 3.10 or newer and the packages in `requirements.txt`.
+| Forecast | MAE ↓ | Blocks beating the last close | Difference in MAE |
+|---|---:|---:|---:|
+| ARIMA(1,1,1) | 2.6669 | 11/20 | −0.0084 |
+| Last close | 2.6753 | — | 0.0000 |
+| Drift | 2.6785 | 10/20 | +0.0032 |
+| LSTM | 2.8943 | 7/20 | +0.2190 |
+| Prophet | 7.9181 | 1/20 | +5.2428 |
+
+The recurrent network adds fitting cost and misses by more on average. Prophet extrapolates trend and weekly patterns on a series constructed without a weekday effect. These findings are specific to one simulated path and fixed configurations.
+
+## Are the uncertainty bands useful?
+
+![Persistence predictions and uncertainty bands after ten warm-up blocks](reports/figures/intervals.png)
+
+The last-close bands include **97 of 100** eligible points against an 80% target. Average width is 12.89 units. Recent large errors stay in the calibration pool as volatility falls. A rolling window is worth testing on fresh simulations. Higher coverage alone can reward overly wide intervals.
+
+## Reproduce locally
+
+Use Python 3.11 in a virtual environment. The CPU installation below works on Linux and Windows. The default experiment uses the checked-in data and requires no market feed.
 
 ```bash
-git clone https://github.com/Dhruv-Anaylst/stock-forecasting-lstm.git
-cd stock-forecasting-lstm
-python -m venv .venv
+python -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
+python -m pytest -q
+python train.py --out runs/latest
+python -m src.report --path runs/latest
 ```
 
-Activate the virtual environment for your shell, then install dependencies and run a model: 
+- **Read the results without fitting** with `python -m src.report --path reports`. This rebuilds the paired table and both figures from the stored predictions.
+- **Run fewer models** with `python train.py --model lstm --out runs/lstm`. Each fitted model includes both baselines. Use `--model baselines` for the fastest replay. Prophet needs permission to run its bundled CmdStan binary.
+- **Change the input** with `--input path/to/prices.csv`. Supply increasing, unique daily dates in `Date` and positive finite `Close` values. The optional `--ticker SYMBOL --period 5y` path requests adjusted prices over the network. Save a dated CSV for repeatability.
+- **Change the split** with `--folds 12 --horizon 5`. Use `--test-size 0.2` for one holdout and read the raw metrics directly. Paired resampling needs at least three blocks.
 
-```bash
-pip install -r requirements.txt
-python train.py --ticker AAPL --period 5y --model all
-```
-
-Choose a single model or adjust the chronological holdout fraction and LSTM epochs: 
-
-```bash
-python train.py --ticker MSFT --period 3y --model arima --test-size 0.2
-python train.py --ticker AAPL --period 5y --model lstm --epochs 20
-```
-
-Available model choices are `arima`, `prophet`, `lstm`, and `all`. The `all` option requires Prophet to be installed; the script reports a clear error when a requested dependency or market data is unavailable.
-
-## Limitations
-
-This is an educational time-series example. It does not account for transaction costs, corporate actions beyond the provider’s adjusted data, or trading risk, and it is not financial advice. Forecast errors on one historical holdout do not predict future performance.
-
-## License
-
-See [LICENSE](LICENSE).
+The study evaluates forecast error. It excludes execution costs, positions and trading rules. No live-market performance is claimed.

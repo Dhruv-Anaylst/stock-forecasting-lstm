@@ -1,36 +1,25 @@
-"""
-Meta Prophet forecasting model module.
-"""
+"""Date-aware forecast at the exact future session dates supplied by the caller."""
 
-from __future__ import annotations
 import pandas as pd
-import numpy as np
 
 
-def prepare_prophet_data(df: pd.DataFrame) -> pd.DataFrame:
-    """Format DataFrame into Prophet required columns: ds (date) and y (target)."""
-    prophet_df = pd.DataFrame()
-    prophet_df["ds"] = pd.to_datetime(df.index)
-    prophet_df["y"] = df["Close"].values
-    return prophet_df
+def prepare_prophet_data(df):
+    return pd.DataFrame(
+        {"ds": pd.to_datetime(df.index).tz_localize(None), "y": df["Close"].values}
+    )
 
 
-def fit_prophet(df_prophet: pd.DataFrame):
-    """Fit Prophet model on prepared DataFrame."""
-    try:
-        from prophet import Prophet
-        model = Prophet(daily_seasonality=True, yearly_seasonality=True)
-        model.fit(df_prophet)
-        return model
-    except ImportError:
-        print("[WARN] Prophet library not installed.")
-        return None
+def fit_prophet(df_prophet):
+    from prophet import Prophet
+
+    return Prophet(
+        daily_seasonality=False,
+        weekly_seasonality=True,
+        yearly_seasonality=False,
+        uncertainty_samples=0,
+    ).fit(df_prophet, seed=42)
 
 
-def forecast_prophet(model, periods: int = 30) -> pd.DataFrame:
-    """Make future dataframe and predict."""
-    if model is None:
-        return pd.DataFrame()
-    future = model.make_future_dataframe(periods=periods)
-    forecast = model.predict(future)
-    return forecast
+def forecast_prophet(model, test_index):
+    future = pd.DataFrame({"ds": pd.to_datetime(test_index).tz_localize(None)})
+    return model.predict(future)["yhat"].to_numpy(dtype=float)

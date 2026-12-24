@@ -1,4 +1,5 @@
 """Fetch market history and calculate trailing technical indicators."""
+
 from __future__ import annotations
 
 import pandas as pd
@@ -6,16 +7,22 @@ import pandas as pd
 
 def download_stock_data(ticker: str = "AAPL", period: str = "5y") -> pd.DataFrame:
     """Download OHLCV history. Fail clearly instead of substituting synthetic prices."""
+    if not ticker.strip() or len(ticker.split()) != 1 or "," in ticker:
+        raise ValueError("Choose exactly one ticker")
     try:
         import yfinance as yf
     except ImportError as exc:
-        raise RuntimeError("Install yfinance from requirements.txt to download market data.") from exc
+        raise RuntimeError(
+            "Install yfinance from requirements.txt to download market data."
+        ) from exc
     try:
-        df = yf.download(ticker, period=period, progress=False)
+        df = yf.download(ticker, period=period, progress=False, auto_adjust=True)
     except Exception as exc:
         raise RuntimeError(f"Could not download data for {ticker}: {exc}") from exc
     if df.empty:
-        raise ValueError(f"No market data returned for {ticker!r} and period {period!r}.")
+        raise ValueError(
+            f"No market data returned for {ticker!r} and period {period!r}."
+        )
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     if "Close" not in df.columns:
