@@ -2,6 +2,8 @@
 
 [![Reproduce analysis](https://github.com/Dhruv-Anaylst/stock-forecasting-lstm/actions/workflows/ci.yml/badge.svg)](https://github.com/Dhruv-Anaylst/stock-forecasting-lstm/actions/workflows/ci.yml)
 
+[**One-page brief (PDF)**](PROJECT-BRIEF.pdf) · [Check the uncertainty](reports/paired.csv) · [Inspect the backtest](src/benchmark.py)
+
 An expanding-window comparison of ARIMA, Prophet and a PyTorch LSTM against two simple baselines. The experiment uses **500 synthetic closing prices** with changing volatility. Every method forecasts the same 200 unseen observations, ten sessions at a time.
 
 [Study design](docs/METHOD.md) · [Forecast ledger](reports/forecasts.csv) · [Metrics by horizon](reports/metrics.csv) · [Paired comparisons](reports/paired.csv) · [Run settings](reports/run.json)
