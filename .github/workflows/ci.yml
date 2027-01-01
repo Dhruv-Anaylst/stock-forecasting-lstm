@@ -47,3 +47,7 @@ jobs:
           assert actual.forecast.notna().all()
           assert actual.groupby("model").covered.count().eq(100).all()
           PY
+      - name: Verify the follow-up analysis and published chart
+        run: |
+          python -m unittest insights.test_review
+          python -m insights.review --check
